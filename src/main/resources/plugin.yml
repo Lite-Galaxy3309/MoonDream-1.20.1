@@ -1,0 +1,20 @@
+name: MoonDream
+version: 1.0.0
+main: moondream.MoonDreamPlugin
+api-version: '1.20'
+author: MinecraftWork
+description: 独立的月球世界:主世界飞到 y=700 进入,轨道进近缓降;死亡回主世界重生点,再入同样缓降。
+
+commands:
+  moondream:
+    description: 月球梦境管理指令
+    usage: /moondream <status|enter|leave|terrain|reload>
+    aliases: [md, moon]
+
+permissions:
+  moondream.use:
+    description: 允许通过高度触发进入月球
+    default: true
+  moondream.admin:
+    description: 月球管理(传送/重载)
+    default: op

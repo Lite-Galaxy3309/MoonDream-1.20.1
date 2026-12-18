@@ -1,0 +1,189 @@
+# MoonDream —— 独立的月球梦境世界
+#
+# 世界是插件自己建的(Bukkit WorldCreator + 自带生成器),不依赖 DreamGenerator / SkyLands。
+# 地形由 the_moon 的 noise_settings JSON 逐节点解释得到,不是近似地形。
+
+enabled: true
+
+world:
+  # 世界名(文件夹名)。改了会生成一个全新的世界。
+  name: moon
+  # 世界种子。留空 '' = 用默认随机种子(由服务端决定,同一个存档会保持)。
+  seed: ''
+  # 出生平台高度。0 = 自动取 (0,0) 处地形顶面。
+  spawn-y: 0
+  # 出生平台半径(3 = 7x7)。平台一律用末地石,不用草/泥土。
+  spawn-platform-radius: 3
+  # 自动取高度失败时的兜底高度。
+  fallback-y: 70
+  # 掉到这个 Y 以下就送回主世界。世界最低点是 -64。
+  void-y: -70
+  # 固定时间。月球没有昼夜循环,默认锁在正午(天空色 #78a7ff 就是主世界正午天蓝)。
+  # 想要"永夜 + 怪物"就设 freeze-time: true / time: 18000。
+  freeze-time: true
+  time: 6000
+  # 月球不下雨。关掉天气循环并常驻清空风暴。
+  disable-weather: true
+  # 允许自然刷怪(月球群系是末地群系,自然只会刷末影人)。
+  disable-mob-spawning: false
+
+# 是否给玩家发提示(进场 / 再入 / 兜底)。
+messages: true
+
+# 原版月球群系的 ambient_particle(white_ash, 0.001):空气里一直飘白色灰烬。
+# 群系粒子是客户端画的,插件改不到,这里用服务端补粒子来近似。
+# 每 0.5 秒在玩家周围撒 N 个;0 = 关闭。
+ambient-particles: true
+ambient-particles-per-cycle: 3
+
+# 月球低重力(Minecraft 没有改重力的接口,用两个原版效果模拟):
+#   jump-boost    跳跃提升等级,0 = 关(默认 2,约跳 2.5 倍高)
+#   slow-falling  缓降,下落变慢且完全免疫摔落伤害(默认开)
+# 离开月球后最多 3 秒自动失效。
+gravity:
+  moon:
+    enabled: true
+    jump-boost: 2
+    slow-falling: true
+
+# 进入方式:在主世界飞到 y ≥ height 就进入月球。睡觉不再触发。
+enter:
+  height-mode: true
+  # 触发高度。
+  # 注意:建造上限(319)只限制"放方块",不限制玩家的 Y —— 鞘翅/烟花可以一直往上飞,
+  # 所以 700 是真实可达的高度,不需要改世界高度,也不需要数据包。
+  height: 700
+  # 只在主世界触发(下界/末地被排除)。
+  require-overworld: true
+  # 传送走后要先掉到 "阈值 - 这个值" 以下,才会重新武装,避免来回弹。
+  rearm-below: 16
+
+# 离开方式:在月球里飞到 y ≥ height 就算"脱离引力范围",直接再入主世界。
+# 原来的"掉虚空回主世界"保留为保险,但底部的基岩/岩浆层已经不会让人掉下去了。
+exit:
+  height: 600
+
+return:
+  # 死在月球:直接回主世界的重生点(优先玩家自己的床/锚,没有就是世界出生点)。
+  on-death: true
+  # 掉进虚空:当作再入,走"执行大气层再入程序..."流程。
+  on-void: true
+
+# 进近 / 再入的缓降。进月球和离开月球都是:先出现在目标地面上方 descent.height 格,
+# 再慢慢落下来。
+descent:
+  # 起始高度(目标地面往上多少格)。400 格 × 约 10 格/秒 ≈ 40 秒。
+  height: 400
+  # true = 缓慢下落(同时免疫摔落伤害);false = 直接掉下来,但下面那项仍然免伤。
+  slow-fall: true
+  # 缓降期间取消摔落伤害(兜底:万一药水被牛奶喝掉或超时,也不会摔死)。
+  cancel-fall-damage: true
+
+terrain:
+  # real = 解释 the_moon 的 density_function JSON;fallback = 只用内置的简易末地石地形。
+  # real 初始化失败会自动退回 fallback,并在日志/状态里写明原因。
+  mode: real
+
+  # 清场:密度判定为空气的位置,如果发现已经有方块(服务端先跑了一遍原版噪声生成,
+  # 留下水/石头),就抹成空气。保证区块里只可能是我们的地形。
+  # 关掉能省一点生成时间,但如果世界仍被原版生成污染,就会留下水。
+  wipe-foreign-blocks: true
+  # 地表以上最多清多少格。128 足够覆盖原版海平面 63 的残留;调大会变慢(纯读操作)。
+  wipe-height: 128
+  # 岩浆海高度:y = -64 是基岩,minY+1 .. 这个高度之间全是岩浆,再往上按密度生成。
+  # 默认 -10。想让岩浆更低就调小(比如 -40),调大就是岩浆海更高。
+  lava-top: -10
+  # 浮岛(照抄原版 EndIslandFeature):每区块生成概率 + 离地高度
+  island-chance: 0.0
+  island-height: 100
+  # 大浮岛概率(每 12 区块一格,半径 10~16,会跨区块)
+  big-island-chance: 0.0
+  # 0 层以下怎么生成:
+  #   vanilla = 照原版深部噪声:实心末地石 + cave_cheese 洞穴(推荐)
+  #   lava    = -63..lava-top 全岩浆
+  deep-mode: lava
+
+  # 金块(the_moon:moon_gold)。高度 -64..50,只埋在末地石里。
+  # 低概率 + 小团:每区块 12% 的概率出一团,每团 1~5 块(最多 5)。
+  gold-vein-chance: 0.12
+  gold-vein-min: 1
+  gold-vein-max: 5
+  # 钻石块矿脉:比金块更稀少、每团更小
+  diamond-vein-chance: 0.02
+  diamond-vein-min: 1
+  diamond-vein-max: 3
+
+  # ---- 末地城塔(简化版) ----
+  # 放置用"网格 + 随机偏移":平均每 spacing² 个区块一座。
+  # 原版末地城是 spacing 20 / separation 11(1/400 区块);这里 23 / 12 = 1/529,
+  # 比原版低约 24%(要求是低 20~30%)。想更稀少就调大 spacing。
+  # 约束:separation 必须小于 spacing,否则整块判定为非法、一个都不放。
+  # ---- 月面基地仪式(玩家触发) ----
+  # 生成时只放着陆平台(漏斗 + 轻质测重压力板)。玩家踩上去后:
+  #   漏斗变岩浆 → 着陆器从 +50 落下 → landing-delay-ticks 后铜结构开始一格格长出来。
+  lunar-base:
+    landing-delay-ticks: 200   # 原版是 200(10 秒)
+    blocks-per-tick: 8         # 每 tick 长几块,调小更慢
+
+  end-city-spacing: 23
+  end-city-separation: 12
+
+  # ---- 铜树 / 月面基地(愚人节 23w13a_or_b) ----
+  #
+  # lunar_base:整座结构 —— 着陆器(生铜块 + 切制铜楼梯 + 4 根避雷针 + 磨制玄武岩柱)
+  #             + 一棵铜树(树根在着陆器顶端)。原版放置概率 1/1024,这里默认 1/500 便于遇到。
+  # 触发方式(对应原版的 placed_feature):
+  #   每区块 roll 一次 → 在区块正中(7,7)取地表 y → 要求中心 5x5 地面高度差 ≤ 2 → 放置
+  # 注意:整座结构必须落在同一个区块里(生成器按区块写),超出 1..14 的部分会被裁掉。
+  lunar-base-chance: 0.008
+
+  # 单独的铜树(不带着陆器)。lunar_base 触发的那一块不会再额外长树。
+  # 0 = 关闭;0.01 ≈ 每 100 个区块一棵。
+  copper-tree-chance: 0.04
+
+  # ---- 环形山(原版 CRATER_MEGA / LARGE / SMALL) ----
+  # 概率就是原版 RarityFilter.onAverageOnceEvery 的倒数:
+  #   small 1/4 = 0.25     large 1/12 ≈ 0.0833     mega 1/256 ≈ 0.0039
+  # 半径/深度也照原版:small 4~7 / 2~3,large 12~15 / 3~5,mega 32~48 / 8~16。
+  # 0 = 关掉某一档。半径 80 格的 mega 会跨好几个区块,这里只裁"与本区块相交"的部分。
+  crater-small-chance: 0.25
+  crater-large-chance: 0.0833
+  crater-mega-chance: 0.0039
+
+  # 树冠方块(基地里的树和单独的树共用)。
+  # 1.20.1 没有愚人节的 copper_spleaves(铜栅格也是 1.21 才有的),默认用铜绿块:
+  #   OXIDIZED_COPPER(默认)/ WAXED_OXIDIZED_COPPER / WEATHERED_COPPER
+  #   想要绿叶:AZALEA_LEAVES  想要新铜色:COPPER_BLOCK
+  copper-tree-leaves: OXIDIZED_COPPER
+
+# ---- 远古城市(原版 ancient_city,地下 10~50 层) ----
+#
+# 参照 1.20.1 原版数据:
+#   结构: start_pool = ancient_city/city_center(3 个中心件,权重各 1)
+#   放置: random_spread, spacing 24 / separation 8
+#   地形: terrain_adaptation = beard_box —— 原版靠 Beardifier 在地形里"掏一个大洞",
+#         我们是先挖洞再放结构件(只清末地石),洞顶上面至少留 8 格岩层。
+#
+# 密度:spacing 24 → 平均每 24² = 576 个区块一座,和原版同量级(概率很低)。
+ancient-city:
+  # 已按用户要求移除,不再生成
+  enabled: false
+  spacing: 24
+  separation: 8
+  # 城市底面的高度范围(含两端);实际落点按种子在这个区间里确定性地挑。
+  # 城市底面高度;和原版对齐 = -27(原版 ancient_city 的 start_height: absolute -27)。
+  # 中心件高 31 格,所以城市占 -27..+4,上方还有几十格岩层,不会掏穿地表。
+  # 想随机化就写成不同值,例如 min-y: 10 / max-y: 50。
+  min-y: 5
+  max-y: 5
+  # 每 tick 放几件。2 = 不卡;调大更快但单次卡顿更明显。
+  pieces-per-tick: 2
+
+# ---- 结构补建 ----
+# 老存档里早就生成过的区块不会再重新生成,所以生成阶段的登记不会发生。
+# 打开这个:插件按玩家位置反推附近的末地城/远古城市格点,
+# 已经生成过、判定通过、又还没盖的,就补上。
+structures:
+  retro-build: true
+  # 末地城每 tick 放几件。
+  pieces-per-tick: 3
